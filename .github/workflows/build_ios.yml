@@ -1,0 +1,94 @@
+name: Build SkyDaT iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ios_src/**'
+      - 'taiga_base.db'
+      - '.github/workflows/build_ios.yml'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies
+        run: |
+          brew install autoconf automake libtool pkg-config cmake openssl
+
+      - name: Install kivy-ios
+        run: |
+          pip install --upgrade pip
+          pip install cython==0.29.36 kivy-ios
+
+      - name: Cache kivy-ios build
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            dist
+            .cache
+          key: kivy-ios-${{ runner.os }}-py311-v1
+
+      - name: Build kivy-ios recipes
+        run: |
+          toolchain build python3 kivy pillow
+
+      - name: Install pure-Python packages
+        run: |
+          toolchain pip install requests certifi pypdf
+
+      - name: Assemble iOS bundle directory
+        run: |
+          mkdir -p ios_bundle
+          cp ios_src/*.py ios_src/*.json ios_bundle/
+          cp ios_src/assets/* ios_bundle/
+          cp taiga_base.db ios_bundle/
+
+      - name: Create Xcode project
+        run: |
+          toolchain create SkyDaT "$PWD/ios_bundle"
+          if [ -f "ios_bundle/icon.png" ]; then
+            toolchain icon SkyDaT-ios "$PWD/ios_bundle/icon.png" || true
+          fi
+
+      - name: Build unsigned IPA
+        run: |
+          cd SkyDaT-ios
+          xcodebuild -project SkyDaT.xcodeproj \
+            -scheme SkyDaT \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build_out \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO
+          mkdir -p Payload
+          cp -R build_out/Build/Products/Release-iphoneos/SkyDaT.app Payload/
+          zip -r ../SkyDaT.ipa Payload
+
+      - name: Upload IPA Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkyDaT-iOS-Output
+          path: SkyDaT.ipa
+
+      - name: Publish IPA to Separate Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: SkyDaT iOS (IPA)
+          files: SkyDaT.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
