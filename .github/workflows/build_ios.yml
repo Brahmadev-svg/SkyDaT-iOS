@@ -58,14 +58,14 @@ jobs:
         run: |
           toolchain create SkyDaT "$PWD/ios_bundle"
           if [ -f "ios_bundle/icon.png" ]; then
-            toolchain icon SkyDaT-ios "$PWD/ios_bundle/icon.png" || true
+            toolchain icon skydat-ios "$PWD/ios_bundle/icon.png" || true
           fi
 
       - name: Build unsigned IPA
         run: |
-          cd SkyDaT-ios
-          xcodebuild -project SkyDaT.xcodeproj \
-            -scheme SkyDaT \
+          cd skydat-ios
+          xcodebuild -project skydat.xcodeproj \
+            -scheme skydat \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build_out \
@@ -74,7 +74,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO
           mkdir -p Payload
-          cp -R build_out/Build/Products/Release-iphoneos/SkyDaT.app Payload/
+          cp -R build_out/Build/Products/Release-iphoneos/skydat.app Payload/
           zip -r ../SkyDaT.ipa Payload
 
       - name: Upload IPA Artifact
