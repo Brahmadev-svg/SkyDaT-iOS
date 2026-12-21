@@ -9,6 +9,9 @@ on:
       - 'taiga_base.db'
       - '.github/workflows/build_ios.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     runs-on: macos-latest
