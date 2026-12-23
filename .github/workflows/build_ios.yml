@@ -52,14 +52,13 @@ jobs:
 
       - name: Install pure-Python packages
         run: |
-          toolchain pip install requests certifi pypdf
+          toolchain pip install requests certifi charset-normalizer idna urllib3 pypdf
 
       - name: Assemble iOS bundle directory
         run: |
           mkdir -p ios_bundle
-          cp ios_src/*.py ios_src/*.json ios_bundle/
-          cp ios_src/assets/* ios_bundle/
-          cp taiga_base.db ios_bundle/
+          cp ios_src/*.py ios_src/*.json ios_src/*.ttf ios_src/*.png ios_bundle/ 2>/dev/null || true
+          cp ios_src/*.db ios_bundle/ 2>/dev/null || cp taiga_base.db ios_bundle/ 2>/dev/null || true
 
       - name: Create Xcode project
         run: |
@@ -71,8 +70,10 @@ jobs:
       - name: Build unsigned IPA
         run: |
           cd skydat-ios
-          xcodebuild -project skydat.xcodeproj \
-            -scheme skydat \
+          PROJ=$(ls -d *.xcodeproj | head -n 1)
+          SCH=${PROJ%.xcodeproj}
+          xcodebuild -project "$PROJ" \
+            -scheme "$SCH" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build_out \
@@ -81,7 +82,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO
           mkdir -p Payload
-          cp -R build_out/Build/Products/Release-iphoneos/skydat.app Payload/
+          cp -R build_out/Build/Products/Release-iphoneos/*.app Payload/
           zip -r ../SkyDaT.ipa Payload
 
       - name: Upload IPA Artifact
